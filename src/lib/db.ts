@@ -34,7 +34,7 @@ class PostgresExecutor implements SqlExecutor {
       ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
       max: 5,
       idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 15_000,
     });
   }
 
@@ -96,7 +96,13 @@ const globalForDb = globalThis as unknown as {
 
 export function getDbExecutor(): SqlExecutor {
   if (!globalForDb.__ajaiaDbExecutor) {
-    const dbUrl = (process.env.DATABASE_URL || process.env.POSTGRES_URL || '').trim();
+    const dbUrl = (
+      process.env.DATABASE_URL ||
+      process.env.POSTGRES_URL ||
+      process.env.DATABASE_URL_POOLED ||
+      process.env.POSTGRES_PRISMA_URL ||
+      ''
+    ).trim();
     if (dbUrl && (dbUrl.startsWith('postgres://') || dbUrl.startsWith('postgresql://'))) {
       globalForDb.__ajaiaDbExecutor = new PostgresExecutor(dbUrl);
     } else {
@@ -193,6 +199,13 @@ async function initializeSchemaAndSeed(db: SqlExecutor): Promise<void> {
     'CREATE INDEX IF NOT EXISTS idx_document_shares_doc ON document_shares (document_id)',
   );
 
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  `);
+
   const now = new Date().toISOString();
 
   for (const user of SEEDED_USERS) {
@@ -207,7 +220,11 @@ async function initializeSchemaAndSeed(db: SqlExecutor): Promise<void> {
   const existingDocs = await db.query<{ count: string | number }>('SELECT COUNT(*) AS count FROM documents');
   const docCount = Number(existingDocs[0]?.count ?? 0);
 
-  if (docCount === 0) {
+  const seedClaim = await db.execute(
+    `INSERT INTO app_meta (key, value) VALUES ('demo_docs_seeded', '1') ON CONFLICT (key) DO NOTHING`,
+  );
+
+  if (seedClaim.rowsAffected === 1 && docCount === 0) {
     const t1 = new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString();
     const t2 = new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString();
     const t3 = new Date(Date.now() - 1000 * 60 * 35).toISOString();

@@ -124,4 +124,13 @@ describe('Document persistence, sanitization, and sharing access control', () =>
       shareDocument(doc.id, 'user-alex', { email: 'nobody@ajaia.io', role: 'viewer' }),
     ).rejects.toMatchObject({ status: 404 });
   });
+
+  it('allows the owner to delete a document and removes it permanently', async () => {
+    const doc = await createDocument('user-alex', { title: 'Temporary Draft' });
+    await deleteDocument(doc.id, 'user-alex');
+
+    await expect(getDocumentForUser(doc.id, 'user-alex')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
 });

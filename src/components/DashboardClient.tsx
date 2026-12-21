@@ -175,20 +175,38 @@ export function DashboardClient({
     setError(null);
     try {
       const res = await fetch(`/api/documents/${deleteTarget.id}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Could not delete document.');
-        toast.error(data.error || 'Could not delete document');
+        const message = data.error || 'Could not delete document.';
+        setError(message);
+        toast.error(message);
+        setDeleteTarget(null);
         return;
       }
       setDocuments((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       toast.success(`Deleted "${deleteTarget.title}"`);
       setDeleteTarget(null);
+      router.refresh();
     } catch {
       setError('Network error while deleting document.');
+      toast.error('Network error while deleting document.');
+      setDeleteTarget(null);
     } finally {
       setDeleting(false);
     }
+  }
+
+  function openDeleteConfirm(doc: DocumentSummary) {
+    // Defer past Radix menu teardown so body pointer-events are never locked
+    window.setTimeout(() => {
+      setDeleteTarget(doc);
+    }, 0);
+  }
+
+  function openShareFromMenu(docId: string) {
+    window.setTimeout(() => {
+      void handleOpenShare(docId);
+    }, 0);
   }
 
   async function handleCopyLink(doc: DocumentSummary) {
@@ -523,6 +541,23 @@ export function DashboardClient({
                           </TooltipContent>
                         </Tooltip>
 
+                        {isOwner && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => setDeleteTarget(doc)}
+                                aria-label={`Delete ${doc.title}`}
+                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete document</TooltipContent>
+                          </Tooltip>
+                        )}
+
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
@@ -539,7 +574,7 @@ export function DashboardClient({
                               <FileText className="size-4" />
                               <span>Open document</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                            <DropdownMenuItem onSelect={() => openShareFromMenu(doc.id)}>
                               <Share2 className="size-4" />
                               <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
                             </DropdownMenuItem>
@@ -552,7 +587,7 @@ export function DashboardClient({
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   variant="destructive"
-                                  onSelect={() => setDeleteTarget(doc)}
+                                  onSelect={() => openDeleteConfirm(doc)}
                                 >
                                   <Trash2 className="size-4" />
                                   <span>Delete</span>
@@ -570,7 +605,7 @@ export function DashboardClient({
                       <FileText className="size-4" />
                       <span>Open document</span>
                     </ContextMenuItem>
-                    <ContextMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                    <ContextMenuItem onSelect={() => openShareFromMenu(doc.id)}>
                       <Share2 className="size-4" />
                       <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
                     </ContextMenuItem>
@@ -583,7 +618,7 @@ export function DashboardClient({
                         <ContextMenuSeparator />
                         <ContextMenuItem
                           variant="destructive"
-                          onSelect={() => setDeleteTarget(doc)}
+                          onSelect={() => openDeleteConfirm(doc)}
                         >
                           <Trash2 className="size-4" />
                           <span>Delete document</span>
@@ -621,7 +656,7 @@ export function DashboardClient({
                               <FileText className="size-4" />
                               <span>Open document</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                            <DropdownMenuItem onSelect={() => openShareFromMenu(doc.id)}>
                               <Share2 className="size-4" />
                               <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
                             </DropdownMenuItem>
@@ -634,7 +669,7 @@ export function DashboardClient({
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   variant="destructive"
-                                  onSelect={() => setDeleteTarget(doc)}
+                                  onSelect={() => openDeleteConfirm(doc)}
                                 >
                                   <Trash2 className="size-4" />
                                   <span>Delete</span>
@@ -693,7 +728,7 @@ export function DashboardClient({
                       <FileText className="size-4" />
                       <span>Open document</span>
                     </ContextMenuItem>
-                    <ContextMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                    <ContextMenuItem onSelect={() => openShareFromMenu(doc.id)}>
                       <Share2 className="size-4" />
                       <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
                     </ContextMenuItem>
@@ -706,7 +741,7 @@ export function DashboardClient({
                         <ContextMenuSeparator />
                         <ContextMenuItem
                           variant="destructive"
-                          onSelect={() => setDeleteTarget(doc)}
+                          onSelect={() => openDeleteConfirm(doc)}
                         >
                           <Trash2 className="size-4" />
                           <span>Delete document</span>

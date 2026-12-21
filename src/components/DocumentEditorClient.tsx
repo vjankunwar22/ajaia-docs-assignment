@@ -11,9 +11,11 @@ import {
   MoreHorizontal,
   Save,
   Share2,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertModal } from '@/components/ui/alert-modal';
 import { Badge } from '@/components/ui/badge';
 import {
   Breadcrumb,
@@ -28,6 +30,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Kbd } from '@/components/ui/kbd';
@@ -66,8 +69,11 @@ export function DocumentEditorClient({
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const canEdit = doc.accessRole === 'owner' || doc.accessRole === 'editor';
+  const isOwner = doc.accessRole === 'owner';
+  const canEdit = isOwner || doc.accessRole === 'editor';
 
   const latestRef = useRef({ title, content, savedTitle: doc.title, savedContent: doc.content });
   latestRef.current.title = title;
@@ -182,6 +188,33 @@ export function DocumentEditorClient({
       toast.success('Document link copied');
     } catch {
       toast.message(url);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!isOwner) return;
+    setDeleting(true);
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/documents/${doc.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const message = data.error || 'Could not delete document.';
+        setSaveError(message);
+        toast.error(message);
+        setDeleteOpen(false);
+        return;
+      }
+      toast.success(`Deleted "${title || doc.title}"`);
+      setDeleteOpen(false);
+      router.push('/');
+      router.refresh();
+    } catch {
+      setSaveError('Network error while deleting document.');
+      toast.error('Network error while deleting document.');
+      setDeleteOpen(false);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -311,10 +344,28 @@ export function DocumentEditorClient({
                   <Copy className="size-4" />
                   <span>Copy link</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setShareOpen(true)}>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    window.setTimeout(() => setShareOpen(true), 0);
+                  }}
+                >
                   <Share2 className="size-4" />
                   <span>Collaborators</span>
                 </DropdownMenuItem>
+                {isOwner && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => {
+                        window.setTimeout(() => setDeleteOpen(true), 0);
+                      }}
+                    >
+                      <Trash2 className="size-4" />
+                      <span>Delete document</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -389,6 +440,21 @@ export function DocumentEditorClient({
             shareCount: updatedShares.length,
           }))
         }
+      />
+
+      <AlertModal
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteOpen(false);
+        }}
+        tone="destructive"
+        icon="warning"
+        title={`Delete "${title || doc.title}"?`}
+        description="This permanently removes the document for you and all collaborators. This action cannot be undone."
+        actionLabel="Delete document"
+        cancelLabel="Keep it"
+        loading={deleting}
+        onAction={handleConfirmDelete}
       />
     </div>
   );

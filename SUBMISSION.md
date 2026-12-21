@@ -8,7 +8,7 @@
 ## Links
 - **Live Deployment URL:** https://ajaia-docs-assignment-five.vercel.app
 - **GitHub Repository:** https://github.com/vjankunwar22/ajaia-docs-assignment
-- **Walkthrough Video URL:** `https://[YOUR-LOOM-OR-YOUTUBE-URL]` *(also in `VIDEO_URL.txt`)*
+- **Walkthrough Video URL:** https://drive.google.com/file/d/1vli6QXtZ7FVbIJ9nHCdfwoQSKRZDgigx/view?usp=drive_link *(also in `VIDEO_URL.txt`)*
 
 ---
 

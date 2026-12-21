@@ -19,43 +19,18 @@ import {
   Underline as UnderlineIcon,
   Undo2,
 } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
+import { Separator } from '@/components/ui/separator';
+import { Toggle } from '@/components/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface RichTextEditorProps {
   initialContent: string;
   editable: boolean;
   onChange: (html: string) => void;
-}
-
-interface ToolbarButtonProps {
-  active?: boolean;
-  disabled?: boolean;
-  title: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}
-
-function ToolbarButton({ active, disabled, title, onClick, children }: ToolbarButtonProps) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      disabled={disabled}
-      onMouseDown={(e) => {
-        // Keep focus inside the editor so selections are preserved when clicking toolbar buttons
-        e.preventDefault();
-        onClick();
-      }}
-      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition ${
-        active
-          ? 'bg-stone-900 text-white'
-          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-      } disabled:cursor-not-allowed disabled:opacity-40`}
-    >
-      {children}
-    </button>
-  );
 }
 
 export function RichTextEditor({ initialContent, editable, onChange }: RichTextEditorProps) {
@@ -66,7 +41,7 @@ export function RichTextEditor({ initialContent, editable, onChange }: RichTextE
       }),
       Underline,
       Placeholder.configure({
-        placeholder: 'Start writing your document here...',
+        placeholder: 'Begin writing your thoughts here…',
       }),
     ],
     content: initialContent,
@@ -83,136 +58,278 @@ export function RichTextEditor({ initialContent, editable, onChange }: RichTextE
     }
   }, [editor, editable]);
 
+  const activeBlock = editor?.isActive('heading', { level: 1 })
+    ? 'h1'
+    : editor?.isActive('heading', { level: 2 })
+      ? 'h2'
+      : editor?.isActive('heading', { level: 3 })
+        ? 'h3'
+        : 'paragraph';
+
+  const activeList = editor?.isActive('bulletList')
+    ? 'bullet'
+    : editor?.isActive('orderedList')
+      ? 'ordered'
+      : '';
+
   return (
     <div className="flex flex-col">
-      {/* Formatting toolbar or read-only banner */}
-      <div className="sticky top-[61px] z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-2 sm:px-6">
+      {/* Sticky Formatting Ribbon */}
+      <div className="sticky top-14 z-20 border-b border-border/80 bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[820px] flex-wrap items-center gap-1.5 px-4 py-2 sm:px-6">
           {editable ? (
             <>
               {/* Text hierarchy */}
-              <div className="flex items-center gap-0.5 pr-1.5">
-                <ToolbarButton
-                  title="Normal text"
-                  active={editor?.isActive('paragraph')}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().setParagraph().run()}
-                >
-                  <Pilcrow className="h-4 w-4" />
-                </ToolbarButton>
-                <ToolbarButton
-                  title="Heading 1"
-                  active={editor?.isActive('heading', { level: 1 })}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
-                >
-                  <Heading1 className="h-4 w-4" />
-                </ToolbarButton>
-                <ToolbarButton
-                  title="Heading 2"
-                  active={editor?.isActive('heading', { level: 2 })}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
-                >
-                  <Heading2 className="h-4 w-4" />
-                </ToolbarButton>
-                <ToolbarButton
-                  title="Heading 3"
-                  active={editor?.isActive('heading', { level: 3 })}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
-                >
-                  <Heading3 className="h-4 w-4" />
-                </ToolbarButton>
-              </div>
+              <ToggleGroup
+                type="single"
+                size="sm"
+                animated={false}
+                value={activeBlock}
+                onValueChange={(val) => {
+                  if (!editor || !val) return;
+                  if (val === 'paragraph') editor.chain().focus().setParagraph().run();
+                  else if (val === 'h1') editor.chain().focus().toggleHeading({ level: 1 }).run();
+                  else if (val === 'h2') editor.chain().focus().toggleHeading({ level: 2 }).run();
+                  else if (val === 'h3') editor.chain().focus().toggleHeading({ level: 3 }).run();
+                }}
+              >
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem
+                      value="paragraph"
+                      aria-label="Normal text"
+                      disabled={!editor}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="h-7 px-2"
+                    >
+                      <Pilcrow className="size-3.5" />
+                    </ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>Normal text</TooltipContent>
+                </Tooltip>
 
-              <div className="h-5 w-px bg-slate-200" />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem
+                      value="h1"
+                      aria-label="Heading 1"
+                      disabled={!editor}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="h-7 px-2"
+                    >
+                      <Heading1 className="size-3.5" />
+                    </ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>Heading 1</TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem
+                      value="h2"
+                      aria-label="Heading 2"
+                      disabled={!editor}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="h-7 px-2"
+                    >
+                      <Heading2 className="size-3.5" />
+                    </ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>Heading 2</TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem
+                      value="h3"
+                      aria-label="Heading 3"
+                      disabled={!editor}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="h-7 px-2"
+                    >
+                      <Heading3 className="size-3.5" />
+                    </ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>Heading 3</TooltipContent>
+                </Tooltip>
+              </ToggleGroup>
+
+              <Separator orientation="vertical" className="mx-0.5 h-5" />
 
               {/* Inline marks */}
-              <div className="flex items-center gap-0.5 px-1.5">
-                <ToolbarButton
-                  title="Bold (Cmd/Ctrl+B)"
-                  active={editor?.isActive('bold')}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleBold().run()}
-                >
-                  <Bold className="h-4 w-4" />
-                </ToolbarButton>
-                <ToolbarButton
-                  title="Italic (Cmd/Ctrl+I)"
-                  active={editor?.isActive('italic')}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleItalic().run()}
-                >
-                  <Italic className="h-4 w-4" />
-                </ToolbarButton>
-                <ToolbarButton
-                  title="Underline (Cmd/Ctrl+U)"
-                  active={editor?.isActive('underline')}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleUnderline().run()}
-                >
-                  <UnderlineIcon className="h-4 w-4" />
-                </ToolbarButton>
+              <div className="flex items-center gap-0.5">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Toggle
+                      size="sm"
+                      aria-label="Bold"
+                      disabled={!editor}
+                      pressed={Boolean(editor?.isActive('bold'))}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onPressedChange={() => editor?.chain().focus().toggleBold().run()}
+                      className="h-7 w-7 px-0"
+                    >
+                      <Bold className="size-3.5" />
+                    </Toggle>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-1.5">
+                    <span>Bold</span>
+                    <Kbd className="text-[10px]">⌘B</Kbd>
+                  </TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Toggle
+                      size="sm"
+                      aria-label="Italic"
+                      disabled={!editor}
+                      pressed={Boolean(editor?.isActive('italic'))}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onPressedChange={() => editor?.chain().focus().toggleItalic().run()}
+                      className="h-7 w-7 px-0"
+                    >
+                      <Italic className="size-3.5" />
+                    </Toggle>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-1.5">
+                    <span>Italic</span>
+                    <Kbd className="text-[10px]">⌘I</Kbd>
+                  </TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Toggle
+                      size="sm"
+                      aria-label="Underline"
+                      disabled={!editor}
+                      pressed={Boolean(editor?.isActive('underline'))}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onPressedChange={() => editor?.chain().focus().toggleUnderline().run()}
+                      className="h-7 w-7 px-0"
+                    >
+                      <UnderlineIcon className="size-3.5" />
+                    </Toggle>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-1.5">
+                    <span>Underline</span>
+                    <Kbd className="text-[10px]">⌘U</Kbd>
+                  </TooltipContent>
+                </Tooltip>
               </div>
 
-              <div className="h-5 w-px bg-slate-200" />
+              <Separator orientation="vertical" className="mx-0.5 h-5" />
 
               {/* Lists */}
-              <div className="flex items-center gap-0.5 px-1.5">
-                <ToolbarButton
-                  title="Bulleted list"
-                  active={editor?.isActive('bulletList')}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleBulletList().run()}
-                >
-                  <List className="h-4 w-4" />
-                </ToolbarButton>
-                <ToolbarButton
-                  title="Numbered list"
-                  active={editor?.isActive('orderedList')}
-                  disabled={!editor}
-                  onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-                >
-                  <ListOrdered className="h-4 w-4" />
-                </ToolbarButton>
-              </div>
+              <ToggleGroup
+                type="single"
+                size="sm"
+                animated={false}
+                value={activeList}
+                onValueChange={(val) => {
+                  if (!editor) return;
+                  if (val === 'bullet') editor.chain().focus().toggleBulletList().run();
+                  else if (val === 'ordered') editor.chain().focus().toggleOrderedList().run();
+                  else if (editor.isActive('bulletList'))
+                    editor.chain().focus().toggleBulletList().run();
+                  else if (editor.isActive('orderedList'))
+                    editor.chain().focus().toggleOrderedList().run();
+                }}
+              >
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem
+                      value="bullet"
+                      aria-label="Bulleted list"
+                      disabled={!editor}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="h-7 px-2"
+                    >
+                      <List className="size-3.5" />
+                    </ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>Bulleted list</TooltipContent>
+                </Tooltip>
 
-              <div className="h-5 w-px bg-slate-200" />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem
+                      value="ordered"
+                      aria-label="Numbered list"
+                      disabled={!editor}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="h-7 px-2"
+                    >
+                      <ListOrdered className="size-3.5" />
+                    </ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>Numbered list</TooltipContent>
+                </Tooltip>
+              </ToggleGroup>
+
+              <Separator orientation="vertical" className="mx-0.5 h-5" />
 
               {/* History */}
-              <div className="flex items-center gap-0.5 pl-1.5">
-                <ToolbarButton
-                  title="Undo (Cmd/Ctrl+Z)"
-                  disabled={!editor || !editor.can().undo()}
-                  onClick={() => editor?.chain().focus().undo().run()}
-                >
-                  <Undo2 className="h-4 w-4" />
-                </ToolbarButton>
-                <ToolbarButton
-                  title="Redo (Cmd/Ctrl+Shift+Z)"
-                  disabled={!editor || !editor.can().redo()}
-                  onClick={() => editor?.chain().focus().redo().run()}
-                >
-                  <Redo2 className="h-4 w-4" />
-                </ToolbarButton>
+              <div className="flex items-center gap-0.5">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Undo"
+                      disabled={!editor || !editor.can().undo()}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        editor?.chain().focus().undo().run();
+                      }}
+                    >
+                      <Undo2 className="size-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-1.5">
+                    <span>Undo</span>
+                    <Kbd className="text-[10px]">⌘Z</Kbd>
+                  </TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Redo"
+                      disabled={!editor || !editor.can().redo()}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        editor?.chain().focus().redo().run();
+                      }}
+                    >
+                      <Redo2 className="size-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="flex items-center gap-1.5">
+                    <span>Redo</span>
+                    <Kbd className="text-[10px]">⇧⌘Z</Kbd>
+                  </TooltipContent>
+                </Tooltip>
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-2 py-1 text-xs font-medium text-amber-800">
-              <Eye className="h-4 w-4 text-amber-600" />
-              <span>
-                View-only mode — you can read this shared document, but only the owner or editors
+            <Alert className="border-warning/30 bg-warning/10 py-2">
+              <Eye className="size-4 text-warning" />
+              <AlertDescription className="text-xs text-foreground">
+                View-only mode — you can read this shared document, while only the owner or editors
                 can make changes.
-              </span>
-            </div>
+              </AlertDescription>
+            </Alert>
           )}
         </div>
       </div>
 
-      {/* Centered page sheet */}
-      <div className="mx-auto w-full max-w-[848px] px-4 py-8 sm:px-6">
-        <div className="min-h-[640px] rounded-xl border border-slate-200/90 bg-white px-7 py-9 shadow-sm sm:px-14 sm:py-12">
+      {/* Tactile Editorial Paper Sheet */}
+      <div className="mx-auto w-full max-w-[820px] px-4 py-8 sm:px-6 sm:py-10">
+        <div className="min-h-[680px] rounded-lg border border-border/90 bg-card px-7 py-10 shadow-sm sm:px-14 sm:py-12">
           <EditorContent editor={editor} />
         </div>
       </div>

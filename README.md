@@ -86,6 +86,20 @@ npm run start
 
 ---
 
+## UI System & UIPKGE Components (`uipkge.dev`)
+
+The frontend is built on **Tailwind CSS v4** and source-owned React components from **[UIPKGE](https://uipkge.dev/react/components/)** (`src/components/ui/`), using UIPKGE's **Sage Paper OKLCH** light/dark palette paired with `Instrument Serif`, `DM Sans`, and `DM Mono` typography.
+
+| Category | UIPKGE Components Used | Where Used in Ajaia Docs |
+|---|---|---|
+| **Theme & Bootstrap** | `init` (`tailwind`, `utils` `cn()`, `use-theme` / `ThemeProvider`), `theme-switch` | Global OKLCH light/dark tokens + circular View Transition theme toggle in sign-in, dashboard, and editor headers |
+| **Menus & Navigation** | `dropdown-menu`, `context-menu`, `command`, `breadcrumb`, `tabs` | Account persona switcher, document row/card `⋯` action menus, right-click document context menus, `⌘K` quick-jump command palette, `Desk / Title` editor breadcrumb, and `All / Owned by me / Shared with me` animated underline tabs |
+| **Modals & Feedback** | `dialog`, `alert-modal`, `sonner`, `alert`, `tooltip`, `empty-state` | Share & Permissions modal, File Import modal, destructive delete confirmation (`AlertModal` replacing `window.confirm`), live toast notifications, inline error & view-only banners, shortcut tooltips, and workspace empty states |
+| **Forms & Controls** | `button`, `input` (`Input`, `InputGroup`), `password-input`, `label`, `select`, `file-upload`, `toggle`, `toggle-group` | Sign-in form with show/hide password toggle, dashboard search & list/grid layout switch, Radix permission dropdowns (`Can edit` / `Can view`), drag-and-drop file import dropzone, and Tiptap formatting ribbon |
+| **Display & Metadata** | `card`, `avatar`, `badge`, `kbd`, `separator`, `relative-time` | Sheet-grid document cards, 403/404 access card, user initials avatars, semantic Owner/Editor/Viewer role badges, keyboard shortcut chips (`⌘K`, `⌘S`, `⌘B`, `⌘I`, `⌘U`), hairline dividers, and live relative timestamps |
+
+---
+
 ## AI-Native Engineering Skills Referenced
 
 This project's workflow and implementation standards were guided by three open-source Agent Skills (installable via GitHub / `skills` CLI):
@@ -113,20 +127,23 @@ src/
 │   ├── documents/[id]/page.tsx               # Document workspace & 403/404 handling
 │   └── page.tsx                              # Auth gate & workspace dashboard
 ├── components/
-│   ├── AccountSwitcher.tsx                   # 1-click demo persona switcher
-│   ├── AuthScreen.tsx                        # Quick demo cards + email/password login
-│   ├── DashboardClient.tsx                   # All / Owned / Shared tabs, search, actions
-│   ├── DocumentEditorClient.tsx              # Inline rename, autosave, Cmd+S, share trigger
-│   ├── FileImportModal.tsx                   # Drag-and-drop upload with format callouts
-│   ├── RichTextEditor.tsx                    # Tiptap toolbar + read-only viewer banner
-│   └── ShareModal.tsx                        # Collaborator management modal
+│   ├── ui/                                   # Source-owned UIPKGE React components (uipkge.dev)
+│   ├── theme-provider.tsx                    # UIPKGE next-themes ThemeProvider
+│   ├── AccountSwitcher.tsx                   # 1-click demo persona DropdownMenu
+│   ├── AuthScreen.tsx                        # Editorial split sign-in screen
+│   ├── DashboardClient.tsx                   # Tabs, search, List/Grid views, ⌘K palette, ContextMenu, AlertModal
+│   ├── DocumentEditorClient.tsx              # Breadcrumb header, inline rename, autosave, Cmd+S, share trigger
+│   ├── FileImportModal.tsx                   # Dialog + FileUpload drag-and-drop import
+│   ├── RichTextEditor.tsx                    # Tiptap sheet + Toggle/ToggleGroup/Tooltip toolbar
+│   └── ShareModal.tsx                        # Dialog + Select collaborator permission manager
 └── lib/
     ├── auth.ts                               # HMAC-SHA256 signed session cookies
     ├── db.ts                                 # Dual Postgres/SQLite adapter + schema + seed
     ├── documents-service.ts                  # Domain logic & RBAC enforcement
     ├── file-import.ts                        # .txt / .md / .docx parsing & validation
     ├── sanitize.ts                           # Server-side HTML sanitization
-    └── types.ts                              # Shared TypeScript contracts
+    ├── types.ts                              # Shared TypeScript contracts
+    └── utils.ts                              # UIPKGE cn() class-merging utility
 tests/
 ├── documents-and-sharing.test.ts             # CRUD, sanitization & RBAC integration tests
 └── file-import.test.ts                       # Upload parser, validation & session token tests

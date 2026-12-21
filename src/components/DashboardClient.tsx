@@ -5,16 +5,58 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
-  Clock,
+  Copy,
   FilePlus2,
   FileText,
   FileUp,
   FolderOpen,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
   Search,
   Share2,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertModal } from '@/components/ui/alert-modal';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from '@/components/ui/command';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { EmptyState } from '@/components/ui/empty-state';
+import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input';
+import { Kbd } from '@/components/ui/kbd';
+import { RelativeTime } from '@/components/ui/relative-time';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ThemeSwitch } from '@/components/ui/theme-switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { DocumentDetail, DocumentSummary, User } from '@/lib/types';
 import { AccountSwitcher } from './AccountSwitcher';
 import { Avatar } from './Avatar';
@@ -23,23 +65,12 @@ import { RoleBadge } from './RoleBadge';
 import { ShareModal } from './ShareModal';
 
 type FilterTab = 'all' | 'owned' | 'shared';
+type ViewMode = 'list' | 'grid';
 
 interface DashboardClientProps {
   currentUser: User;
   users: User[];
   initialDocuments: DocumentSummary[];
-}
-
-function formatRelativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 export function DashboardClient({
@@ -49,17 +80,32 @@ export function DashboardClient({
 }: DashboardClientProps) {
   const router = useRouter();
   const [documents, setDocuments] = useState<DocumentSummary[]>(initialDocuments);
+  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<DocumentDetail | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setDocuments(initialDocuments);
   }, [initialDocuments]);
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
-  const [search, setSearch] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [shareTarget, setShareTarget] = useState<DocumentDetail | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+
+  // ⌘K / Ctrl+K opens Command Palette
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const ownedDocs = useMemo(
     () => documents.filter((d) => d.accessRole === 'owner'),
@@ -95,8 +141,10 @@ export function DashboardClient({
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not create document.');
+        toast.error(data.error || 'Could not create document');
         return;
       }
+      toast.success('Created new document');
       router.push(`/documents/${data.document.id}`);
     } catch {
       setError('Network error while creating document.');
@@ -112,6 +160,7 @@ export function DashboardClient({
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not load sharing details.');
+        toast.error(data.error || 'Could not load sharing details');
         return;
       }
       setShareTarget(data.document);
@@ -120,63 +169,97 @@ export function DashboardClient({
     }
   }
 
-  async function handleDelete(doc: DocumentSummary) {
-    const confirmed = window.confirm(
-      `Delete "${doc.title}"? This will permanently remove the document for you and any collaborators.`,
-    );
-    if (!confirmed) return;
-
-    setDeletingId(doc.id);
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/documents/${doc.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/documents/${deleteTarget.id}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not delete document.');
+        toast.error(data.error || 'Could not delete document');
         return;
       }
-      setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
+      setDocuments((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      toast.success(`Deleted "${deleteTarget.title}"`);
+      setDeleteTarget(null);
     } catch {
       setError('Network error while deleting document.');
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   }
 
+  async function handleCopyLink(doc: DocumentSummary) {
+    const url = `${window.location.origin}/documents/${doc.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Document link copied');
+    } catch {
+      toast.message(url);
+    }
+  }
+
+  async function handleQuickSwitch(user: User) {
+    setCommandOpen(false);
+    if (user.id === currentUser.id) return;
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id }),
+      });
+      if (res.ok) {
+        toast.success(`Switched to ${user.name}`);
+        router.refresh();
+      }
+    } catch {
+      toast.error('Could not switch account');
+    }
+  }
+
+  const firstName = currentUser.name.split(' ')[0];
+
   return (
-    <div className="min-h-screen bg-[#FAF9F6]">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <div className="min-h-screen bg-background">
+      {/* Calm editorial header */}
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-900 text-stone-50 shadow-sm">
-              <FileText className="h-4.5 w-4.5" />
+            <div className="flex size-8 items-center justify-center rounded-md bg-primary font-display text-lg text-primary-foreground">
+              A
             </div>
-            <div className="leading-tight">
-              <span className="text-base font-bold tracking-tight text-stone-900">Ajaia Docs</span>
-              <span className="hidden text-[11px] font-medium text-stone-400 sm:block">Internal Workspace</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-sm font-semibold tracking-tight text-foreground">
+                Ajaia Docs
+              </span>
+              <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+                / studio
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setImportOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:border-stone-300 hover:bg-stone-50"
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandOpen(true)}
+              className="hidden h-8 gap-2.5 border-border/80 bg-card/80 px-2.5 text-xs text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground md:inline-flex"
             >
-              <FileUp className="h-4 w-4 text-teal-700" />
-              <span className="hidden sm:inline">Import File</span>
-            </button>
+              <Search className="size-3.5" />
+              <span>Quick jump…</span>
+              <Kbd className="ml-1 text-[10px]">⌘K</Kbd>
+            </Button>
 
-            <button
-              type="button"
-              disabled={creating}
-              onClick={handleCreateDocument}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-60"
-            >
-              <FilePlus2 className="h-4 w-4" />
-              <span>{creating ? 'Creating...' : 'New Document'}</span>
-            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div>
+                  <ThemeSwitch variant="icon-only" />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>Toggle light / dark</TooltipContent>
+            </Tooltip>
 
             <AccountSwitcher
               currentUser={currentUser}
@@ -187,206 +270,538 @@ export function DashboardClient({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {/* Welcome / quick hint */}
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        {/* Masthead */}
+        <section className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              {currentUser.name.split(' ')[0]}&apos;s Workspace
+            <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+              {ownedDocs.length} owned · {sharedDocs.length} shared with you
+            </p>
+            <h1 className="mt-1.5 font-display text-4xl leading-none tracking-tight text-foreground sm:text-[2.75rem]">
+              {firstName}&apos;s Desk
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Create rich-text docs, import <code>.txt</code> / <code>.md</code> / <code>.docx</code>{' '}
-              files, or switch demo accounts in the top right to test sharing.
+            <p className="mt-2.5 max-w-xl text-sm text-muted-foreground">
+              Write cleanly, import{' '}
+              <span className="font-mono text-xs text-foreground">.txt</span> /{' '}
+              <span className="font-mono text-xs text-foreground">.md</span> /{' '}
+              <span className="font-mono text-xs text-foreground">.docx</span> files, or right-click
+              any document for quick actions.
             </p>
           </div>
-        </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setImportOpen(true)}
+              className="gap-1.5 bg-card"
+            >
+              <FileUp className="size-4 text-primary" />
+              <span>Import</span>
+            </Button>
+
+            <Button disabled={creating} onClick={handleCreateDocument} className="gap-1.5">
+              <FilePlus2 className="size-4" />
+              <span>{creating ? 'Creating…' : 'New Document'}</span>
+            </Button>
+          </div>
+        </section>
 
         {error && (
-          <div className="mb-5 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle className="size-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
 
-        {/* Filter tabs + Search */}
-        <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-            {(
-              [
-                { id: 'all', label: 'All Documents', count: documents.length },
-                { id: 'owned', label: 'Owned by me', count: ownedDocs.length },
-                { id: 'shared', label: 'Shared with me', count: sharedDocs.length },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-                    active
-                      ? 'bg-stone-900 text-white shadow-sm'
-                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[11px] ${
-                      active ? 'bg-stone-700 text-stone-100' : 'bg-stone-100 text-stone-600'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Filter tabs + Search + View toggle */}
+        <div className="mb-6 flex flex-col gap-3 border-b border-border pb-3 md:flex-row md:items-center md:justify-between">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as FilterTab)}
+            className="w-auto"
+          >
+            <TabsList variant="underline" className="border-b-0">
+              <TabsTrigger variant="underline" value="all" className="gap-1.5 px-3">
+                <span>All</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {documents.length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger variant="underline" value="owned" className="gap-1.5 px-3">
+                <span>Owned by me</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {ownedDocs.length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger variant="underline" value="shared" className="gap-1.5 px-3">
+                <span>Shared with me</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {sharedDocs.length}
+                </span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search documents..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-            />
+          <div className="flex items-center gap-2">
+            <InputGroup size="small" className="w-full bg-card sm:w-64">
+              <InputGroupAddon className="border-r-0 pr-0 pl-2.5">
+                <Search className="size-3.5 text-muted-foreground" />
+              </InputGroupAddon>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter documents…"
+                aria-label="Filter documents"
+              />
+              {search && (
+                <InputGroupButton
+                  aria-label="Clear search"
+                  onClick={() => setSearch('')}
+                  className="px-2"
+                >
+                  <X className="size-3.5" />
+                </InputGroupButton>
+              )}
+            </InputGroup>
+
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={viewMode}
+              onValueChange={(v) => {
+                if (v) setViewMode(v as ViewMode);
+              }}
+              aria-label="Workspace layout"
+              className="shrink-0 bg-card"
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <ToggleGroupItem value="list" aria-label="Index list view" className="px-2">
+                    <List className="size-3.5" />
+                  </ToggleGroupItem>
+                </TooltipTrigger>
+                <TooltipContent>Index view</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <ToggleGroupItem value="grid" aria-label="Sheet grid view" className="px-2">
+                    <LayoutGrid className="size-3.5" />
+                  </ToggleGroupItem>
+                </TooltipTrigger>
+                <TooltipContent>Sheet view</TooltipContent>
+              </Tooltip>
+            </ToggleGroup>
           </div>
         </div>
 
-        {/* Document Grid */}
+        {/* Document Index / Grid */}
         {filteredDocuments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-            <FolderOpen className="mb-3 h-10 w-10 text-slate-300" />
-            <h2 className="text-base font-semibold text-slate-800">
-              {search.trim()
-                ? 'No matching documents'
-                : activeTab === 'shared'
-                  ? 'No documents shared with you yet'
-                  : 'No documents yet'}
-            </h2>
-            <p className="mt-1 max-w-md text-sm text-slate-500">
-              {search.trim()
-                ? 'Try clearing your search query or switching filter tabs.'
-                : activeTab === 'shared'
-                  ? 'Switch to another demo user (like Alex Rivera) and share a document with your email to see it appear here.'
-                  : 'Create a blank document or import a .txt, .md, or .docx file to get started.'}
-            </p>
-            {!search.trim() && activeTab !== 'shared' && (
-              <div className="mt-5 flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleCreateDocument}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-                >
-                  Create Document
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setImportOpen(true)}
-                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Import File
-                </button>
-              </div>
-            )}
+          <div className="rounded-lg border border-dashed border-border bg-card/50 px-6 py-8">
+            <EmptyState
+              icon={FolderOpen}
+              title={
+                search.trim()
+                  ? 'No matching documents'
+                  : activeTab === 'shared'
+                    ? 'Nothing shared with you yet'
+                    : 'Your desk is clear'
+              }
+              description={
+                search.trim()
+                  ? 'Try clearing your filter or switching tabs.'
+                  : activeTab === 'shared'
+                    ? 'Switch to another persona in the header (like Alex Rivera) and share a document with your email.'
+                    : 'Start a fresh sheet or import a .txt, .md, or .docx document to begin.'
+              }
+            >
+              {!search.trim() && activeTab !== 'shared' && (
+                <div className="mt-5 flex items-center gap-2">
+                  <Button onClick={handleCreateDocument} disabled={creating} size="sm">
+                    <FilePlus2 className="size-4" />
+                    New Document
+                  </Button>
+                  <Button variant="outline" onClick={() => setImportOpen(true)} size="sm">
+                    <FileUp className="size-4" />
+                    Import File
+                  </Button>
+                </div>
+              )}
+            </EmptyState>
+          </div>
+        ) : viewMode === 'list' ? (
+          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            {filteredDocuments.map((doc) => {
+              const isOwner = doc.accessRole === 'owner';
+              return (
+                <ContextMenu key={doc.id}>
+                  <ContextMenuTrigger asChild>
+                    <div className="group flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-muted/45 sm:px-5">
+                      <Link
+                        href={`/documents/${doc.id}`}
+                        className="flex min-w-0 flex-1 items-start gap-3.5 focus:outline-none"
+                      >
+                        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border/80 bg-background text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                          <FileText className="size-4" />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="truncate text-[15px] font-medium text-foreground transition-colors group-hover:text-primary">
+                              {doc.title}
+                            </h3>
+                            <RoleBadge role={doc.accessRole} compact />
+                            {doc.sourceFilename && (
+                              <Badge
+                                variant="outline"
+                                className="hidden max-w-[140px] rounded-sm font-mono text-[10px] font-normal text-muted-foreground sm:inline-flex"
+                              >
+                                <span className="truncate">{doc.sourceFilename}</span>
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                            {doc.previewText}
+                          </p>
+                        </div>
+                      </Link>
+
+                      <div className="hidden shrink-0 items-center gap-5 md:flex">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Avatar name={doc.ownerName} color={doc.ownerAvatarColor} size="xs" />
+                          <span className="max-w-[115px] truncate">
+                            {isOwner ? 'You' : doc.ownerName}
+                          </span>
+                        </div>
+
+                        {doc.shareCount > 0 ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenShare(doc.id)}
+                                className="inline-flex w-10 items-center gap-1 font-mono text-xs text-primary hover:underline"
+                              >
+                                <Users className="size-3.5" />
+                                {doc.shareCount}
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              Shared with {doc.shareCount}{' '}
+                              {doc.shareCount === 1 ? 'teammate' : 'teammates'}
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          <span className="w-10 font-mono text-[11px] text-muted-foreground/60">
+                            Private
+                          </span>
+                        )}
+
+                        <RelativeTime
+                          date={doc.updatedAt}
+                          formatStyle="short"
+                          className="w-20 text-right font-mono text-xs text-muted-foreground"
+                        />
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => handleOpenShare(doc.id)}
+                              aria-label={`Share ${doc.title}`}
+                              className="text-muted-foreground hover:text-foreground"
+                            >
+                              <Share2 className="size-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {isOwner ? 'Share & permissions' : 'View collaborators'}
+                          </TooltipContent>
+                        </Tooltip>
+
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`More actions for ${doc.title}`}
+                              className="text-muted-foreground hover:text-foreground"
+                            >
+                              <MoreHorizontal className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onSelect={() => router.push(`/documents/${doc.id}`)}>
+                              <FileText className="size-4" />
+                              <span>Open document</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                              <Share2 className="size-4" />
+                              <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => handleCopyLink(doc)}>
+                              <Copy className="size-4" />
+                              <span>Copy link</span>
+                            </DropdownMenuItem>
+                            {isOwner && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onSelect={() => setDeleteTarget(doc)}
+                                >
+                                  <Trash2 className="size-4" />
+                                  <span>Delete</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </div>
+                  </ContextMenuTrigger>
+
+                  <ContextMenuContent className="w-48">
+                    <ContextMenuItem onSelect={() => router.push(`/documents/${doc.id}`)}>
+                      <FileText className="size-4" />
+                      <span>Open document</span>
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                      <Share2 className="size-4" />
+                      <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => handleCopyLink(doc)}>
+                      <Copy className="size-4" />
+                      <span>Copy link</span>
+                    </ContextMenuItem>
+                    {isOwner && (
+                      <>
+                        <ContextMenuSeparator />
+                        <ContextMenuItem
+                          variant="destructive"
+                          onSelect={() => setDeleteTarget(doc)}
+                        >
+                          <Trash2 className="size-4" />
+                          <span>Delete document</span>
+                        </ContextMenuItem>
+                      </>
+                    )}
+                  </ContextMenuContent>
+                </ContextMenu>
+              );
+            })}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredDocuments.map((doc) => {
               const isOwner = doc.accessRole === 'owner';
               return (
-                <div
-                  key={doc.id}
-                  className={`group flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
-                    isOwner
-                      ? 'border-stone-200/90 hover:border-stone-400'
-                      : 'border-teal-200/90 bg-gradient-to-b from-white to-teal-50/25 hover:border-teal-400'
-                  }`}
-                >
-                  <div>
-                    <div className="mb-3 flex items-start justify-between gap-2">
-                      <RoleBadge role={doc.accessRole} />
-                      {doc.sourceFilename && (
-                        <span
-                          className="max-w-[140px] truncate rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
-                          title={`Imported from ${doc.sourceFilename}`}
-                        >
-                          {doc.sourceFilename}
-                        </span>
-                      )}
-                    </div>
-
-                    <Link href={`/documents/${doc.id}`} className="block focus:outline-none">
-                      <h3 className="line-clamp-2 text-base font-semibold text-slate-900 transition group-hover:text-indigo-700">
-                        {doc.title}
-                      </h3>
-                      <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-500">
-                        {doc.previewText}
-                      </p>
-                    </Link>
-                  </div>
-
-                  <div className="mt-5 border-t border-slate-100 pt-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Avatar
-                          name={doc.ownerName}
-                          color={doc.ownerAvatarColor}
-                          size="xs"
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-medium text-slate-700">
-                            {isOwner ? 'Owned by you' : `Owner: ${doc.ownerName}`}
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {formatRelativeTime(doc.updatedAt)}
-                            </span>
-                            {doc.shareCount > 0 && (
-                              <span className="inline-flex items-center gap-1 text-indigo-600">
-                                <Users className="h-3 w-3" />
-                                {doc.shareCount}
-                              </span>
+                <ContextMenu key={doc.id}>
+                  <ContextMenuTrigger asChild>
+                    <Card className="group flex flex-col justify-between overflow-hidden rounded-lg border-border bg-card transition-all hover:border-primary/40 hover:shadow-md">
+                      <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
+                        <RoleBadge role={doc.accessRole} />
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`Actions for ${doc.title}`}
+                              className="text-muted-foreground opacity-70 transition-opacity group-hover:opacity-100"
+                            >
+                              <MoreHorizontal className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onSelect={() => router.push(`/documents/${doc.id}`)}>
+                              <FileText className="size-4" />
+                              <span>Open document</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                              <Share2 className="size-4" />
+                              <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => handleCopyLink(doc)}>
+                              <Copy className="size-4" />
+                              <span>Copy link</span>
+                            </DropdownMenuItem>
+                            {isOwner && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onSelect={() => setDeleteTarget(doc)}
+                                >
+                                  <Trash2 className="size-4" />
+                                  <span>Delete</span>
+                                </DropdownMenuItem>
+                              </>
                             )}
-                          </div>
-                        </div>
-                      </div>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </CardHeader>
 
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenShare(doc.id)}
-                          title={isOwner ? 'Share document' : 'View collaborators'}
-                          aria-label={`Share ${doc.title}`}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-600"
-                        >
-                          <Share2 className="h-4 w-4" />
-                        </button>
-                        {isOwner && (
-                          <button
-                            type="button"
-                            disabled={deletingId === doc.id}
-                            onClick={() => handleDelete(doc)}
-                            title="Delete document"
-                            aria-label={`Delete ${doc.title}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                      <CardContent className="flex-1 pb-4">
+                        <Link href={`/documents/${doc.id}`} className="block focus:outline-none">
+                          <h3 className="line-clamp-2 font-display text-2xl leading-snug text-foreground transition-colors group-hover:text-primary">
+                            {doc.title}
+                          </h3>
+                          <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                            {doc.previewText}
+                          </p>
+                        </Link>
+                        {doc.sourceFilename && (
+                          <Badge
+                            variant="outline"
+                            className="mt-3 max-w-full rounded-sm font-mono text-[10px] font-normal text-muted-foreground"
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                            <span className="truncate">{doc.sourceFilename}</span>
+                          </Badge>
                         )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                      </CardContent>
+
+                      <CardFooter className="flex items-center justify-between gap-2 border-t border-border/70 bg-muted/25 px-5 py-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Avatar name={doc.ownerName} color={doc.ownerAvatarColor} size="xs" />
+                          <span className="truncate text-xs text-muted-foreground">
+                            {isOwner ? 'You' : doc.ownerName}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          {doc.shareCount > 0 && (
+                            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-primary">
+                              <Users className="size-3" />
+                              {doc.shareCount}
+                            </span>
+                          )}
+                          <RelativeTime
+                            date={doc.updatedAt}
+                            formatStyle="short"
+                            className="font-mono text-[11px] text-muted-foreground"
+                          />
+                        </div>
+                      </CardFooter>
+                    </Card>
+                  </ContextMenuTrigger>
+
+                  <ContextMenuContent className="w-48">
+                    <ContextMenuItem onSelect={() => router.push(`/documents/${doc.id}`)}>
+                      <FileText className="size-4" />
+                      <span>Open document</span>
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => handleOpenShare(doc.id)}>
+                      <Share2 className="size-4" />
+                      <span>{isOwner ? 'Share & permissions' : 'View collaborators'}</span>
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => handleCopyLink(doc)}>
+                      <Copy className="size-4" />
+                      <span>Copy link</span>
+                    </ContextMenuItem>
+                    {isOwner && (
+                      <>
+                        <ContextMenuSeparator />
+                        <ContextMenuItem
+                          variant="destructive"
+                          onSelect={() => setDeleteTarget(doc)}
+                        >
+                          <Trash2 className="size-4" />
+                          <span>Delete document</span>
+                        </ContextMenuItem>
+                      </>
+                    )}
+                  </ContextMenuContent>
+                </ContextMenu>
               );
             })}
           </div>
         )}
       </main>
 
+      {/* ⌘K Command Palette */}
+      <CommandDialog
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        title="Quick Jump"
+        description="Search documents, trigger actions, or switch demo accounts."
+      >
+        <CommandInput placeholder="Search documents, actions, or personas…" />
+        <CommandList>
+          <CommandEmpty>No matching documents or actions.</CommandEmpty>
+          <CommandGroup heading="Actions">
+            <CommandItem
+              onSelect={() => {
+                setCommandOpen(false);
+                void handleCreateDocument();
+              }}
+            >
+              <FilePlus2 className="size-4" />
+              <span>Create new document</span>
+              <CommandShortcut>New</CommandShortcut>
+            </CommandItem>
+            <CommandItem
+              onSelect={() => {
+                setCommandOpen(false);
+                setImportOpen(true);
+              }}
+            >
+              <FileUp className="size-4" />
+              <span>Import .txt / .md / .docx file</span>
+              <CommandShortcut>Import</CommandShortcut>
+            </CommandItem>
+          </CommandGroup>
+
+          {documents.length > 0 && (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading="Documents">
+                {documents.map((doc) => (
+                  <CommandItem
+                    key={doc.id}
+                    value={`${doc.title} ${doc.ownerName}`}
+                    onSelect={() => {
+                      setCommandOpen(false);
+                      router.push(`/documents/${doc.id}`);
+                    }}
+                  >
+                    <FileText className="size-4" />
+                    <span className="truncate">{doc.title}</span>
+                    <CommandShortcut>
+                      {doc.accessRole === 'owner'
+                        ? 'Owner'
+                        : doc.accessRole === 'editor'
+                          ? 'Edit'
+                          : 'View'}
+                    </CommandShortcut>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </>
+          )}
+
+          <CommandSeparator />
+          <CommandGroup heading="Switch Persona">
+            {users.map((u) => (
+              <CommandItem
+                key={u.id}
+                value={`${u.name} ${u.email}`}
+                onSelect={() => void handleQuickSwitch(u)}
+              >
+                <Avatar name={u.name} color={u.avatarColor} size="xs" />
+                <span>{u.name}</span>
+                <CommandShortcut>
+                  {u.id === currentUser.id ? 'Active' : u.roleTitle}
+                </CommandShortcut>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
+
+      {/* File Import Dialog */}
       <FileImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}
@@ -396,6 +811,7 @@ export function DashboardClient({
         }}
       />
 
+      {/* Share & Permissions Dialog */}
       {shareTarget && (
         <ShareModal
           open={true}
@@ -418,6 +834,22 @@ export function DashboardClient({
           }}
         />
       )}
+
+      {/* Destructive Delete Confirmation AlertModal */}
+      <AlertModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+        tone="destructive"
+        icon="warning"
+        title={deleteTarget ? `Delete "${deleteTarget.title}"?` : 'Delete document?'}
+        description="This permanently removes the document for you and all collaborators. This action cannot be undone."
+        actionLabel="Delete document"
+        cancelLabel="Keep it"
+        loading={deleting}
+        onAction={handleConfirmDelete}
+      />
     </div>
   );
 }

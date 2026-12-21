@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { getCurrentUser } from '@/lib/auth';
 import { getDocumentForUser, listUsers } from '@/lib/documents-service';
 import { ServiceError } from '@/lib/types';
@@ -36,26 +39,34 @@ export default async function DocumentPage({ params }: DocumentPageProps) {
       error instanceof ServiceError ? error.message : 'Unable to load this document.';
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
-            <ShieldAlert className="h-6 w-6" />
-          </div>
-          <h1 className="text-lg font-bold text-slate-900">
-            {isForbidden ? 'Access Denied' : 'Document Not Found'}
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">{message}</p>
-          <p className="mt-1 text-xs text-slate-400">
-            Signed in as {currentUser.name} ({currentUser.email})
-          </p>
-          <Link
-            href="/"
-            className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Workspace
-          </Link>
-        </div>
+      <div className="paper-grid flex min-h-screen flex-col items-center justify-center bg-background px-4">
+        <Card className="w-full max-w-md text-center">
+          <CardHeader className="items-center pb-2">
+            <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <ShieldAlert className="size-6" />
+            </div>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {isForbidden ? 'HTTP 403' : 'HTTP 404'}
+            </Badge>
+            <h1 className="mt-2 font-display text-3xl text-foreground">
+              {isForbidden ? 'Access Denied' : 'Document Not Found'}
+            </h1>
+          </CardHeader>
+          <CardContent className="space-y-1.5">
+            <p className="text-sm text-muted-foreground">{message}</p>
+            <p className="font-mono text-xs text-muted-foreground">
+              Signed in as {currentUser.name} ({currentUser.email})
+            </p>
+          </CardContent>
+          <CardFooter className="justify-center pt-2">
+            <Button asChild>
+              <Link href="/">
+                <ArrowLeft className="size-4" />
+                Back to Desk
+              </Link>
+            </Button>
+          </CardFooter>
+        </Card>
       </div>
     );
   }

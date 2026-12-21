@@ -12,7 +12,7 @@
 ---
 
 ## Exact Contents Included in This Submission
-1. **Source Code** — Full Next.js (App Router, TypeScript) + Tailwind CSS + Tiptap full-stack application (`src/`, `tests/`, `samples/`, configs).
+1. **Source Code** — Full Next.js (App Router, TypeScript) + Tailwind CSS v4 + **[UIPKGE](https://uipkge.dev/react/components/)** React component library (`src/components/ui/`) + Tiptap full-stack application (`src/`, `tests/`, `samples/`, configs).
 2. **`README.md`** — Local setup, test commands, supported file types (`.txt`, `.md`, `.docx`, max 5 MB), seeded accounts, Vercel + Postgres deployment steps, and AI skills referenced.
 3. **`ARCHITECTURE.md`** — Concise architecture note covering prioritization, schema/indexing, dual Postgres/SQLite persistence, security choices, tradeoffs, and next steps.
 4. **`AI_WORKFLOW.md`** — AI-native workflow note covering tools/skills used, acceleration areas, specific AI outputs changed/rejected, and verification steps.
@@ -38,6 +38,7 @@ One-click switching is available on the login screen and in the top-right header
 - File upload import for `.txt`, `.md`, and `.docx` (max 5 MB) converting files into editable rich-text documents, with explicit supported-format notes in both the UI and `README.md` and client/server validation.
 - Multi-user sharing with explicit Document Owner, granting/updating/revoking **Editor** (`Can edit`) and **Viewer** (`Can view`) roles, clear **Owned by me** vs. **Shared with me** dashboard views, and backend `403` access enforcement.
 - Server-side HTML sanitization (`sanitize-html`) and signed HTTP-only session cookies.
+- **Editorial UI powered by UIPKGE (`uipkge.dev/react/components/`):** Sage Paper OKLCH light/dark theme (`ThemeSwitch`), `⌘K` Command Palette (`CommandDialog`), Index & Sheet workspace views (`ToggleGroup`, `Tabs`, `Card`), right-click `ContextMenu` & `DropdownMenu` actions, Radix `Dialog`/`AlertModal`/`Select`, `FileUpload` dropzone, `Breadcrumb` editor navigation, `Tooltip` + `Kbd` shortcut hints, `RelativeTime` timestamps, and `Sonner` toasts.
 - Automated Vitest integration test suite (`npm test` — 7 passing tests).
 
 ### Intentionally Out of Scope / Incomplete

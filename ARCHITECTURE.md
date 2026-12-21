@@ -47,6 +47,7 @@ Three normalized tables with foreign-key cascading deletes and explicit PostgreS
 
 | Decision | Choice Made | Tradeoff & Rationale |
 |---|---|---|
+| **UI Layer** | Source-owned [UIPKGE](https://uipkge.dev/react/components/) React components + Tailwind CSS v4 (OKLCH tokens) | Adopted accessible Radix-backed primitives (`dropdown-menu`, `dialog`, `alert-modal`, `select`, `tabs`, `command`, `context-menu`, `file-upload`, `sonner`, `theme-switch`, `toggle-group`, `tooltip`, `breadcrumb`, `relative-time`, etc.) directly inside `src/components/ui/` with zero upstream npm UI lock-in and full light/dark mode support. |
 | **Persistence Adapter** | Thin parameterized SQL wrapper supporting Postgres & SQLite | Avoided ORM build/binary friction on Vercel while guaranteeing identical SQL semantics across local dev, Vitest (`:memory:`), and production Postgres. |
 | **Auth Model** | Seeded team accounts + signed HTTP-only cookie + 1-click switcher | Avoided spending 90+ minutes on signup/email verification/OAuth so reviewers can test multi-user sharing in two clicks while preserving real server-side session verification. |
 | **Save Semantics** | Debounced autosave (1.2s) + explicit Save (`Cmd/Ctrl+S`) | Last-write-wins HTTP `PATCH` gives clear save states and persistence without the operational complexity of WebSocket/CRDT servers. |

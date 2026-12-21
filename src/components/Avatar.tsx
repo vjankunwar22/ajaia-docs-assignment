@@ -1,9 +1,13 @@
 'use client';
 
-interface AvatarProps {
+import { Avatar as UiAvatar, AvatarFallback } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
+
+interface UserAvatarProps {
   name: string;
   color: string;
   size?: 'xs' | 'sm' | 'md';
+  className?: string;
 }
 
 function getInitials(name: string): string {
@@ -12,21 +16,27 @@ function getInitials(name: string): string {
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
-export function Avatar({ name, color, size = 'sm' }: AvatarProps) {
-  const sizeClass =
+export function Avatar({ name, color, size = 'sm', className }: UserAvatarProps) {
+  const uiSize = size === 'xs' ? 'sm' : size === 'md' ? 'default' : 'sm';
+  const dimClass =
     size === 'xs'
-      ? 'h-6 w-6 text-[10px]'
+      ? 'size-6 text-[10px]'
       : size === 'md'
-        ? 'h-9 w-9 text-xs'
-        : 'h-7 w-7 text-[11px]';
+        ? 'size-9 text-xs'
+        : 'size-7 text-[11px]';
 
   return (
-    <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white select-none ${sizeClass}`}
-      style={{ backgroundColor: color }}
+    <UiAvatar
+      size={uiSize}
+      className={cn(dimClass, 'ring-1 ring-black/5 dark:ring-white/10', className)}
       aria-hidden="true"
     >
-      {getInitials(name)}
-    </span>
+      <AvatarFallback
+        style={{ backgroundColor: color }}
+        className="font-mono font-medium tracking-tight text-white"
+      >
+        {getInitials(name)}
+      </AvatarFallback>
+    </UiAvatar>
   );
 }

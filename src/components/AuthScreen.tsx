@@ -2,7 +2,23 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, FileText, Lock, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  BookOpen,
+  FileUp,
+  Lock,
+  ShieldCheck,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
+import { Separator } from '@/components/ui/separator';
+import { ThemeSwitch } from '@/components/ui/theme-switch';
 import type { User } from '@/lib/types';
 import { Avatar } from './Avatar';
 
@@ -17,20 +33,21 @@ export function AuthScreen({ users }: AuthScreenProps) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function quickLogin(userId: string) {
+  async function quickLogin(user: User) {
     setError(null);
-    setLoadingId(userId);
+    setLoadingId(user.id);
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId: user.id }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not sign in.');
         return;
       }
+      toast.success(`Welcome back, ${user.name.split(' ')[0]}`);
       router.refresh();
     } catch {
       setError('Network error while signing in.');
@@ -54,6 +71,7 @@ export function AuthScreen({ users }: AuthScreenProps) {
         setError(data.error || 'Invalid credentials.');
         return;
       }
+      toast.success('Signed in to Ajaia Docs');
       router.refresh();
     } catch {
       setError('Network error while signing in.');
@@ -63,125 +81,186 @@ export function AuthScreen({ users }: AuthScreenProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF9F6] px-4 py-12">
-      <div className="w-full max-w-4xl">
-        <div className="mb-10 text-center">
-          <div className="mx-auto mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-stone-50 shadow-sm">
-            <FileText className="h-6 w-6" />
+    <div className="grid min-h-screen lg:grid-cols-12">
+      {/* Left editorial panel */}
+      <aside className="paper-grid relative flex flex-col justify-between border-b border-border bg-sidebar px-8 py-10 lg:col-span-6 lg:border-r lg:border-b-0 lg:px-14 lg:py-12">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground font-display text-lg">
+              A
+            </div>
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-sm font-semibold tracking-tight text-foreground">
+                Ajaia Docs
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground">v1.0</span>
+            </div>
           </div>
-          <div className="mb-2 inline-block rounded-full border border-stone-200 bg-white px-3 py-0.5 text-[11px] font-medium uppercase tracking-widest text-stone-500">
-            Ajaia Internal Productivity
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
-            Ajaia Docs
-          </h1>
-          <p className="mx-auto mt-2.5 max-w-lg text-sm leading-relaxed text-stone-600">
-            A focused collaborative workspace for drafting, importing existing files, and sharing
-            with clear owner, editor, and viewer permissions.
-          </p>
+          <ThemeSwitch variant="icon-only" />
         </div>
 
-        <div className="grid gap-6 md:grid-cols-5">
-          {/* Quick-switch demo personas */}
-          <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm md:col-span-3">
-            <div className="mb-3 flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-teal-700" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-600">
-                One-Click Demo Workspace
-              </h2>
-            </div>
-            <p className="mb-5 text-xs leading-relaxed text-stone-500">
-              Choose a seeded team account to test owned vs. shared documents immediately. You can
-              switch accounts anytime from the header menu.
-            </p>
+        <div className="my-12 max-w-lg lg:my-0">
+          <Badge variant="outline" className="mb-5 rounded-sm bg-background/70 font-mono text-[11px] font-normal">
+            Internal Writing Desk
+          </Badge>
 
-            <div className="space-y-2.5">
-              {users.map((user) => (
+          <h1 className="font-display text-4xl leading-[1.08] tracking-tight text-foreground sm:text-5xl lg:text-[3.5rem]">
+            Quiet documents,
+            <br />
+            <span className="italic text-primary">clear ownership.</span>
+          </h1>
+
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-muted-foreground">
+            Draft specifications in a calm, distraction-free editor, import existing Markdown or
+            Word docs directly onto the page, and share with crisp owner, editor, and viewer
+            boundaries.
+          </p>
+
+          <div className="mt-9 space-y-3.5 border-t border-border/80 pt-7">
+            <div className="flex items-start gap-3">
+              <BookOpen className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div className="text-sm">
+                <span className="font-medium text-foreground">Structured rich-text sheet</span>
+                <span className="text-muted-foreground">
+                  {' '}— Headings, lists, inline marks, autosave, and ⌘S manual checkpoints.
+                </span>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <FileUp className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div className="text-sm">
+                <span className="font-medium text-foreground">Direct file conversion</span>
+                <span className="text-muted-foreground">
+                  {' '}— Drag in .txt, .md, or .docx files and keep editing immediately.
+                </span>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div className="text-sm">
+                <span className="font-medium text-foreground">Enforced role permissions</span>
+                <span className="text-muted-foreground">
+                  {' '}— Owner, Can edit, and View only validated on every API route.
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+          <span>Ajaia Internal Productivity</span>
+          <span>SQLite local · Postgres production</span>
+        </div>
+      </aside>
+
+      {/* Right sign-in panel */}
+      <main className="flex flex-col justify-center bg-background px-6 py-10 sm:px-12 lg:col-span-6 lg:px-16">
+        <div className="mx-auto w-full max-w-md">
+          <div className="mb-7">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+              Workspace Access
+            </p>
+            <h2 className="mt-1.5 font-display text-3xl text-foreground">
+              Pick a seeded desk
+            </h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Jump straight into a demo persona to verify Owned vs. Shared permissions, or sign in
+              with credentials below.
+            </p>
+          </div>
+
+          {/* Seeded team personas */}
+          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            {users.map((user) => {
+              const isLoading = loadingId === user.id;
+              return (
                 <button
                   key={user.id}
                   type="button"
                   disabled={loadingId !== null}
-                  onClick={() => quickLogin(user.id)}
-                  className="group flex w-full items-center gap-3 rounded-xl border border-stone-200 bg-[#FAF9F6] p-3.5 text-left transition hover:border-stone-400 hover:bg-white hover:shadow-sm disabled:opacity-60"
+                  onClick={() => quickLogin(user)}
+                  className="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 disabled:opacity-60"
                 >
                   <Avatar name={user.name} color={user.avatarColor} size="md" />
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-stone-900">{user.name}</div>
-                    <div className="truncate text-xs text-stone-500">
-                      {user.email} · {user.roleTitle}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">{user.name}</span>
+                      <span className="text-xs text-muted-foreground">· {user.roleTitle}</span>
+                    </div>
+                    <div className="truncate font-mono text-xs text-muted-foreground">
+                      {user.email}
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-stone-800 shadow-sm ring-1 ring-stone-200 transition group-hover:bg-stone-900 group-hover:text-white group-hover:ring-stone-900">
-                    {loadingId === user.id ? 'Opening...' : 'Continue'}
-                    <ArrowRight className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground transition-colors group-hover:text-primary">
+                    {isLoading ? 'Opening…' : 'Enter'}
+                    <ArrowUpRight className="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          {/* Standard credential sign-in */}
-          <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm md:col-span-2">
-            <div className="mb-4 flex items-center gap-2">
-              <Lock className="h-4 w-4 text-stone-400" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-600">
-                Email Sign In
-              </h2>
+          <div className="relative my-7 flex items-center">
+            <Separator className="flex-1" />
+            <span className="px-3 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+              or email sign in
+            </span>
+            <Separator className="flex-1" />
+          </div>
+
+          <form onSubmit={handleFormSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="email" className="text-xs font-medium text-foreground">
+                Work email
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="alex@ajaia.io"
+                className="bg-card"
+              />
             </div>
 
-            <form onSubmit={handleFormSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="email" className="mb-1 block text-xs font-medium text-stone-700">
-                  Work Email
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border border-stone-300 bg-[#FAF9F6] px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-stone-900 focus:bg-white focus:ring-2 focus:ring-stone-900/10"
-                  placeholder="alex@ajaia.io"
-                />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password" className="text-xs font-medium text-foreground">
+                  Demo password
+                </Label>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  demo: <strong className="font-medium text-foreground">ajaia123</strong>
+                </span>
               </div>
+              <PasswordInput
+                id="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="bg-card"
+              />
+            </div>
 
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-1 block text-xs font-medium text-stone-700"
-                >
-                  Demo Password
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-stone-300 bg-[#FAF9F6] px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-stone-900 focus:bg-white focus:ring-2 focus:ring-stone-900/10"
-                />
-                <p className="mt-1.5 text-[11px] text-stone-400">
-                  Seeded demo password: <code className="rounded bg-stone-100 px-1 py-0.5 text-stone-700">ajaia123</code>
-                </p>
-              </div>
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
 
-              {error && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loadingId !== null}
-                className="w-full rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-60"
-              >
-                {loadingId === 'form' ? 'Signing in...' : 'Sign in'}
-              </button>
-            </form>
-          </div>
+            <Button
+              type="submit"
+              disabled={loadingId !== null}
+              className="w-full gap-2"
+            >
+              <Lock className="size-3.5" />
+              {loadingId === 'form' ? 'Signing in…' : 'Sign in with email'}
+            </Button>
+          </form>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

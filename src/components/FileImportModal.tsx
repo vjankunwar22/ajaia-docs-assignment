@@ -1,7 +1,22 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { AlertCircle, FileUp, UploadCloud, X } from 'lucide-react';
+import { useState } from 'react';
+import { AlertCircle, FileUp, UploadCloud } from 'lucide-react';
+import { toast } from 'sonner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { FileUpload, FileUploadContent, FileUploadItem } from '@/components/ui/file-upload';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type { DocumentDetail } from '@/lib/types';
 
 const ALLOWED_EXTENSIONS = ['.txt', '.md', '.docx'];
@@ -14,17 +29,14 @@ interface FileImportModalProps {
 }
 
 export function FileImportModal({ open, onClose, onImported }: FileImportModalProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [customTitle, setCustomTitle] = useState('');
-  const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!open) return null;
-
-  function pickFile(file: File | null) {
+  function pickFiles(files: File[]) {
     setError(null);
+    const file = files[0] ?? null;
     if (!file) {
       setSelectedFile(null);
       return;
@@ -34,7 +46,7 @@ export function FileImportModal({ open, onClose, onImported }: FileImportModalPr
     const isValidExt = ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
     if (!isValidExt) {
       setSelectedFile(null);
-      setError(`Unsupported file type. Please upload a .txt, .md, or .docx file.`);
+      setError('Unsupported file type. Please upload a .txt, .md, or .docx file.');
       return;
     }
 
@@ -56,13 +68,6 @@ export function FileImportModal({ open, onClose, onImported }: FileImportModalPr
       .replace(/[-_]+/g, ' ')
       .trim();
     setCustomTitle(derived);
-  }
-
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setDragging(false);
-    const dropped = e.dataTransfer.files?.[0] ?? null;
-    pickFile(dropped);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -91,6 +96,7 @@ export function FileImportModal({ open, onClose, onImported }: FileImportModalPr
         return;
       }
 
+      toast.success(`Imported "${data.document.title}"`);
       setSelectedFile(null);
       setCustomTitle('');
       onImported(data.document);
@@ -110,121 +116,93 @@ export function FileImportModal({ open, onClose, onImported }: FileImportModalPr
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="import-modal-title"
-    >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <Dialog open={open} onOpenChange={(next) => !next && handleClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
           <div className="flex items-center gap-2">
-            <FileUp className="h-5 w-5 text-indigo-600" />
-            <h2 id="import-modal-title" className="text-base font-semibold text-slate-900">
-              Import File into Editable Document
-            </h2>
+            <FileUp className="size-4 text-primary" />
+            <DialogTitle className="font-display text-2xl font-normal">
+              Import into editable doc
+            </DialogTitle>
           </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Close modal"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+          <DialogDescription>
+            Drop a Markdown, Word, or plain-text file to convert it directly into an editable
+            document.
+          </DialogDescription>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={handleDrop}
-            onClick={() => inputRef.current?.click()}
-            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition ${
-              dragging
-                ? 'border-indigo-500 bg-indigo-50/50'
-                : 'border-slate-300 bg-slate-50/70 hover:border-indigo-400 hover:bg-slate-50'
-            }`}
+        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          <FileUpload
+            accept=".txt,.md,.docx"
+            disabled={uploading}
+            value={selectedFile ? [selectedFile] : []}
+            onValueChange={pickFiles}
+            icon={<UploadCloud className="mb-2 size-8 text-primary/80" />}
+            content={
+              selectedFile ? (
+                <FileUploadContent>
+                  <FileUploadItem
+                    file={selectedFile}
+                    onRemove={() => {
+                      setSelectedFile(null);
+                      setCustomTitle('');
+                    }}
+                  />
+                </FileUploadContent>
+              ) : null
+            }
           >
-            <UploadCloud className="mb-2.5 h-9 w-9 text-indigo-500" />
-            {selectedFile ? (
-              <div>
-                <p className="text-sm font-semibold text-slate-900">{selectedFile.name}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {(selectedFile.size / 1024).toFixed(1)} KB · Click to choose a different file
-                </p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-sm font-medium text-slate-800">
-                  Drop a file here, or <span className="text-indigo-600">browse</span>
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Converts your file directly into a rich-text Ajaia document
-                </p>
-              </div>
-            )}
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".txt,.md,.docx"
-              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-              className="hidden"
-            />
-          </div>
-
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-            <span className="font-semibold text-slate-800">Supported file types:</span>{' '}
-            <code>.txt</code>, <code>.md</code>, and <code>.docx</code> (up to 5 MB). Headings,
-            emphasis, and lists in Markdown and Word files are preserved.
-          </div>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">Click to browse</span> or drop a file
+              here
+            </p>
+            <div className="mt-2.5 flex items-center gap-1.5">
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                .txt
+              </Badge>
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                .md
+              </Badge>
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                .docx
+              </Badge>
+              <span className="font-mono text-[11px] text-muted-foreground">· max 5 MB</span>
+            </div>
+          </FileUpload>
 
           {selectedFile && (
-            <div>
-              <label htmlFor="import-title" className="mb-1 block text-xs font-medium text-slate-700">
-                Document Title
-              </label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="import-title" className="text-xs font-medium">
+                Document title
+              </Label>
+              <Input
                 id="import-title"
                 type="text"
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
                 maxLength={160}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                 placeholder="Imported document title"
               />
             </div>
           )}
 
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
+            <Alert variant="destructive">
+              <AlertCircle className="size-4" />
+              <AlertDescription className="text-xs">{error}</AlertDescription>
+            </Alert>
           )}
 
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={uploading}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
+          <DialogFooter className="pt-1">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={uploading}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!selectedFile || uploading}
-              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-50"
-            >
-              {uploading ? 'Importing...' : 'Import & Open'}
-            </button>
-          </div>
+            </Button>
+            <Button type="submit" disabled={!selectedFile || uploading}>
+              {uploading ? 'Importing…' : 'Import & Open'}
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

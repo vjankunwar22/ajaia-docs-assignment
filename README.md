@@ -2,8 +2,9 @@
 
 A focused full-stack collaborative document editor built for the **Ajaia LLC — AI-Native Full Stack Developer Assignment**.
 
-- **Live Deployment:** `https://[YOUR-VERCEL-APP].vercel.app` *(replace after Vercel deploy)*
-- **Health Check:** `GET /api/health`
+- **Live Deployment:** https://ajaia-docs-assignment-five.vercel.app
+- **GitHub Repository:** https://github.com/vjankunwar22/ajaia-docs-assignment
+- **Health Check:** https://ajaia-docs-assignment-five.vercel.app/api/health
 
 ---
 

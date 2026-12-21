@@ -6,7 +6,8 @@
 ---
 
 ## Links
-- **Live Deployment URL:** `https://[YOUR-VERCEL-APP].vercel.app`
+- **Live Deployment URL:** https://ajaia-docs-assignment-five.vercel.app
+- **GitHub Repository:** https://github.com/vjankunwar22/ajaia-docs-assignment
 - **Walkthrough Video URL:** `https://[YOUR-LOOM-OR-YOUTUBE-URL]` *(also in `VIDEO_URL.txt`)*
 
 ---

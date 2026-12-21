@@ -96,11 +96,14 @@ const globalForDb = globalThis as unknown as {
 
 export function getDbExecutor(): SqlExecutor {
   if (!globalForDb.__ajaiaDbExecutor) {
-    const dbUrl = process.env.DATABASE_URL?.trim();
+    const dbUrl = (process.env.DATABASE_URL || process.env.POSTGRES_URL || '').trim();
     if (dbUrl && (dbUrl.startsWith('postgres://') || dbUrl.startsWith('postgresql://'))) {
       globalForDb.__ajaiaDbExecutor = new PostgresExecutor(dbUrl);
     } else {
-      const sqliteUrl = process.env.SQLITE_URL?.trim() || 'file:./data/ajaia-docs.db';
+      const defaultSqlitePath = process.env.VERCEL
+        ? 'file:/tmp/ajaia-docs.db'
+        : 'file:./data/ajaia-docs.db';
+      const sqliteUrl = process.env.SQLITE_URL?.trim() || defaultSqlitePath;
       globalForDb.__ajaiaDbExecutor = new SqliteExecutor(sqliteUrl);
     }
   }

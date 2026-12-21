@@ -1,0 +1,8 @@
+Customer Feedback Summary — Internal Sync
+
+Key themes from this week's pilot sessions:
+- Teams love being able to import existing notes without copy-pasting.
+- Clear visual distinction between owned docs and shared docs reduces confusion.
+- View-only mode prevents accidental edits on finalized specs.
+
+Next step: Share this summary with Maya Chen and Jordan Patel for review.
